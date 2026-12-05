@@ -40,6 +40,7 @@ class BleBatteryClient(
         fun onBatteryStatus(status: BmsProtocol.BatteryStatus)
         fun onCellVoltages(cells: List<Int>)
         fun onTemperatures(info: BmsProtocol.TemperatureInfo)
+        fun onDeviceInfo(info: BmsProtocol.DeviceInfo)
         fun onRawNotification(bytes: ByteArray)
         fun onStatus(message: String)
         fun onDisconnected(message: String)
@@ -91,6 +92,7 @@ class BleBatteryClient(
     private var paused = false
     private var writeInFlight = false
     private var pollCount = 0
+    private var deviceInfoRequested = false
     private var session = 0
     private var deviceName = ""
     private var deviceAddress = ""
@@ -217,6 +219,7 @@ class BleBatteryClient(
             listener.onStatus("Not connected.")
             return
         }
+        requestDeviceInfo()
         enqueueWrite(BmsProtocol.buildReadFrame(0x11, nextSession()))
         enqueueWrite(BmsProtocol.buildReadFrame(0x12, nextSession()))
         enqueueWrite(BmsProtocol.buildReadFrame(0x14, nextSession()))
@@ -239,6 +242,7 @@ class BleBatteryClient(
         stopPolling()
         writeQueue.clear()
         writeInFlight = false
+        deviceInfoRequested = false
         activeWriteFrame = null
         supportsWriteNoResponse = false
         writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -288,6 +292,16 @@ class BleBatteryClient(
         session = (session + 1) and 0xFFFF
         if (session == 0) session = 1
         return session
+    }
+
+    private fun requestDeviceInfo() {
+        deviceInfoRequested = true
+        enqueueWrite(BmsProtocol.buildReadFrame(0x10, nextSession()))
+    }
+
+    private fun requestDeviceInfoOnce() {
+        if (deviceInfoRequested) return
+        requestDeviceInfo()
     }
 
     private fun enqueueWrite(frame: ByteArray) {
@@ -344,6 +358,9 @@ class BleBatteryClient(
         for (frame in frames) {
             for (tlv in BmsProtocol.parseTlv(frame.payload)) {
                 when (tlv.command) {
+                    0x10 -> BmsProtocol.parseDeviceInfo(tlv.value)?.let {
+                        listener.onDeviceInfo(it)
+                    }
                     0x11 -> BmsProtocol.parseBatteryStatus(tlv.value)?.let {
                         listener.onBatteryStatus(it)
                     }
@@ -496,6 +513,7 @@ class BleBatteryClient(
                 closeGatt(connection, "Failed to enable notifications (status $status).", true)
                 return
             }
+            requestDeviceInfoOnce()
             startPolling()
             handler.post {
                 listener.onReady()
@@ -551,6 +569,7 @@ class BleBatteryClient(
         stopPolling()
         writeQueue.clear()
         writeInFlight = false
+        deviceInfoRequested = false
         activeWriteFrame = null
         supportsWriteNoResponse = false
         writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT

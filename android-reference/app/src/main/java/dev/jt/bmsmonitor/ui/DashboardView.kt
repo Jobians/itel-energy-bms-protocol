@@ -57,6 +57,13 @@ class DashboardView(
     private lateinit var devicesContainer: LinearLayout
     private lateinit var devicesCount: TextView
 
+    // Device details
+    private lateinit var deviceBrandValue: TextView
+    private lateinit var deviceModelValue: TextView
+    private lateinit var deviceSerialValue: TextView
+    private lateinit var deviceManufacturerValue: TextView
+    private lateinit var deviceFirmwareValue: TextView
+
     // Charge hero
     private lateinit var socRing: RingGauge
     private lateinit var socValue: TextView
@@ -107,6 +114,7 @@ class DashboardView(
         addView(root, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         buildHeader(root)
         buildDevices(root)
+        buildDeviceInfo(root)
         buildSoc(root)
         buildMetrics(root)
         buildCells(root)
@@ -177,6 +185,63 @@ class DashboardView(
         devicesContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         devicesSection.addView(devicesContainer, topParams(12))
         showDevices(emptyList())
+    }
+
+    private fun buildDeviceInfo(root: LinearLayout) {
+        val card = card(radius = 20)
+        root.addView(card, matchWrap(16))
+        card.addView(textView("Device details", 15f, TEXT, MEDIUM))
+
+        deviceBrandValue = infoValue()
+        deviceModelValue = infoValue()
+        deviceSerialValue = infoValue()
+        deviceManufacturerValue = infoValue()
+        deviceFirmwareValue = infoValue()
+
+        addDeviceInfoRow(card, "Brand", deviceBrandValue, divider = false)
+        addDeviceInfoRow(card, "Model", deviceModelValue, divider = true)
+        addDeviceInfoRow(card, "Serial", deviceSerialValue, divider = true)
+        addDeviceInfoRow(card, "Manufacturer", deviceManufacturerValue, divider = true)
+        addDeviceInfoRow(card, "Firmware", deviceFirmwareValue, divider = true)
+    }
+
+    private fun infoValue(): TextView {
+        return textView("—", 14f, TEXT, MEDIUM).apply {
+            gravity = Gravity.END
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+    }
+
+    private fun addDeviceInfoRow(
+        card: LinearLayout,
+        label: String,
+        value: TextView,
+        divider: Boolean
+    ) {
+        if (divider) {
+            card.addView(
+                horizontalDivider(),
+                LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply {
+                    topMargin = dp(12)
+                    bottomMargin = dp(12)
+                }
+            )
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(textView(label, 13f, MUTED))
+            addView(
+                value,
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) }
+            )
+        }
+        if (divider) {
+            card.addView(row)
+        } else {
+            card.addView(row, topParams(12))
+        }
     }
 
     private fun buildSoc(root: LinearLayout) {
@@ -386,6 +451,22 @@ class DashboardView(
     fun setDevice(name: String, address: String) {
         deviceNameText.text = name.ifBlank { "No battery connected" }
         deviceAddressText.text = address.ifBlank { "Tap Scan to begin" }
+    }
+
+    fun clearDeviceInfo() {
+        deviceBrandValue.text = "—"
+        deviceModelValue.text = "—"
+        deviceSerialValue.text = "—"
+        deviceManufacturerValue.text = "—"
+        deviceFirmwareValue.text = "—"
+    }
+
+    fun bindDeviceInfo(info: BmsProtocol.DeviceInfo) {
+        deviceBrandValue.text = info.brand ?: "—"
+        deviceModelValue.text = info.productId ?: "—"
+        deviceSerialValue.text = info.serialNumber ?: "—"
+        deviceManufacturerValue.text = info.manufacturer ?: "—"
+        deviceFirmwareValue.text = info.softwareVersion ?: "—"
     }
 
     fun setConnected(connected: Boolean) {

@@ -5,7 +5,6 @@ confirmed protocol behaviour.
 
 | Area | Command | Known | Missing |
 |---|---:|---|---|
-| Device info versions | `0x10` | String offsets for product, serial, brand, battery code and manufacturer | Version byte offsets disagree between parser and mock builder |
 | Alarm meanings | `0x39` | Header word plus count-prefixed flag lists | Bit names and the full list layout |
 | System status | `0x15` | Field names from the app's status model | Byte offsets for the ~3988-byte block |
 | SOC parameters | `0x1C` | Parser exists | Field layout and scaling |

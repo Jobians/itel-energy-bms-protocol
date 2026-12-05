@@ -18,10 +18,10 @@ names are used only to describe compatibility.
 - [`PROTOCOL.md`](PROTOCOL.md) - the protocol notes: GATT layout, frame/CRC
   format, TLV commands, payload layouts and confidence tags.
 - [`bms_protocol.py`](bms_protocol.py) - dependency-free Python encoder/decoder
-  for request frames, status, cell voltages and temperatures.
+  for request frames, status, cell voltages, temperatures and device info.
 - [`android-reference/`](android-reference/) - small native Android app that
-  scans for the BMS, subscribes to notifications and displays the decoded
-  telemetry.
+  scans for the BMS, subscribes to notifications and displays decoded telemetry
+  and device identity.
 - [`docs/`](docs/) - research methodology, test vectors, extracted findings and
   open gaps.
 - `LICENSE` - MIT for source code.
@@ -90,8 +90,9 @@ notes.
 - Android debug and signed release builds pass, and lint reports no issues.
 - Battery status, cell voltage and temperature layouts are confirmed from
   decompiled app logic, mock payloads and a real-unit status capture.
-- Device-info version bytes, alarm bit meanings, system status, and large
-  fragmented payloads remain incomplete. See [`docs/open-gaps.md`](docs/open-gaps.md).
+- Device-info strings, version pairs and the 114-byte value length are confirmed
+  on a real unit; alarm bit meanings, system status and large fragmented payloads
+  remain incomplete. See [`docs/open-gaps.md`](docs/open-gaps.md).
 
 Runtime BLE testing requires physical hardware. There is no emulator substitute
 for a real BLE GATT connection.

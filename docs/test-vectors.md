@@ -105,6 +105,59 @@ Expected:
 - MOS, ambient, balance, busbar 1-3 and precharge temperatures all `0.0`
   degC in this synthetic vector
 
+## Device info
+
+Synthetic 114-byte `0x10` value. Unused bytes are `00`, and each string is
+NUL-terminated:
+
+| Offset | Bytes | Decode |
+|---:|---|---|
+| `0x00` | `TEST-MODEL` | product id |
+| `0x10` | `SN00000001` | serial number |
+| `0x24` | `ExampleBrand` | brand |
+| `0x34` | `01 02 03 04 05 06` | version pairs; offsets confirmed |
+| `0x3a` | `BATT0001` | battery code |
+| `0x62` | `Example Co` | manufacturer |
+
+Expected decode:
+
+| Field | Value |
+|---|---|
+| Product id / model | `TEST-MODEL` |
+| Serial number | `SN00000001` |
+| Brand | `ExampleBrand` |
+| Hardware version | `1.2` |
+| Software version | `3.4` |
+| Protocol version | `5.6` |
+| Battery code | `BATT0001` |
+| Manufacturer | `Example Co` |
+
+The version values in this synthetic vector are arbitrary; the real unit below
+confirms their offsets. The decoder also accepts the same value padded to 228
+bytes. Truncated values return only the fields that fit, and missing fields are
+`null`.
+
+## Real-unit device info check
+
+From the Android reference app and a complete `0x10` frame from a real unit:
+
+| Field | Value |
+|---|---|
+| Product id / model | `IPB-12100` |
+| Brand | `itel Energy` |
+| Serial number | withheld |
+| Hardware version | `1.3` |
+| Software version / firmware | `1.10` |
+| Protocol version | `1.23` |
+| Battery code | withheld |
+| Manufacturer | `ChunYin` |
+
+The capture is a 134-byte frame with a 118-byte payload and a 114-byte `0x10`
+value; the CRC validated. This confirms the NUL-terminated string starts at
+`0`, `16`, `36` and `98`, and the version pairs at `52-53`, `54-55` and
+`56-57`. The mock builder's `76-81` offsets are incorrect. The serial number
+and battery code are deliberately omitted and must not be published.
+
 ## Notes
 
 - All multi-byte values are big-endian.

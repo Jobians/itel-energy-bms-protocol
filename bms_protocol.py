@@ -107,6 +107,28 @@ def _u32(v: bytes, off: int) -> int:
     return struct.unpack_from(">I", v, off)[0]
 
 
+def _cstring(value: bytes, start: int, end: int) -> str | None:
+    if start >= len(value):
+        return None
+    stop = min(end, len(value))
+    raw = value[start:stop]
+    nul = raw.find(b"\x00")
+    if nul >= 0:
+        raw = raw[:nul]
+    text = raw.decode("utf-8", errors="replace").strip()
+    return text or None
+
+
+def _version(value: bytes, major: int, minor: int) -> str | None:
+    if minor >= len(value):
+        return None
+    high = value[major]
+    low = value[minor]
+    if high == 0 and low == 0:
+        return None
+    return f"{high}.{low}"
+
+
 def parse_battery_status(value: bytes, voltage_divisor: float = 100.0) -> dict[str, Any]:
     if len(value) < 34:
         raise ValueError(f"battery status too short: {len(value)}")
@@ -193,6 +215,19 @@ def parse_temperature_info(value: bytes) -> dict[str, Any]:
     return out
 
 
+def parse_device_info(value: bytes) -> dict[str, Any]:
+    return {
+        "product_id": _cstring(value, 0, 32),
+        "serial_number": _cstring(value, 16, 72),
+        "brand": _cstring(value, 36, 104),
+        "hardware_version": _version(value, 52, 53),
+        "software_version": _version(value, 54, 55),
+        "protocol_version": _version(value, 56, 57),
+        "battery_code": _cstring(value, 58, 196),
+        "manufacturer": _cstring(value, 98, 228),
+    }
+
+
 def decode_notification(
     data: bytes, voltage_divisor: float = 100.0
 ) -> list[dict[str, Any]]:
@@ -213,7 +248,9 @@ def decode_notification(
         for cmd, value in parse_tlv(frame["payload"]):
             entry: dict[str, Any] = {"cmd": cmd, "value_hex": value.hex()}
             try:
-                if cmd == 0x11:
+                if cmd == 0x10:
+                    entry["device_info"] = parse_device_info(value)
+                elif cmd == 0x11:
                     entry["battery_status"] = parse_battery_status(value, voltage_divisor)
                 elif cmd == 0x12:
                     entry["cell_voltages"] = parse_cell_voltages(value)
@@ -259,6 +296,42 @@ def _selftest() -> None:
 
     temps = parse_temperature_info(bytes([2]) + struct.pack(">hh", 250, 260))
     assert temps["temperatures_c"] == [25.0, 26.0]
+
+    device = bytearray(114)
+    device[0:10] = b"TEST-MODEL"
+    device[16:26] = b"SN00000001"
+    device[36:48] = b"ExampleBrand"
+    device[52:58] = bytes([1, 2, 3, 4, 5, 6])
+    device[58:66] = b"BATT0001"
+    device[98:108] = b"Example Co"
+    info = parse_device_info(bytes(device))
+    assert info["product_id"] == "TEST-MODEL"
+    assert info["serial_number"] == "SN00000001"
+    assert info["brand"] == "ExampleBrand"
+    assert info["hardware_version"] == "1.2"
+    assert info["software_version"] == "3.4"
+    assert info["protocol_version"] == "5.6"
+    assert info["battery_code"] == "BATT0001"
+    assert info["manufacturer"] == "Example Co"
+    assert parse_device_info(bytes(device) + b"\xff" * 114) == info
+    assert not any(parse_device_info(bytes(114)).values())
+    short = parse_device_info(bytes(device[:20]))
+    assert short["serial_number"] == "SN00"
+    assert short["brand"] is None
+    assert short["hardware_version"] is None
+
+    payload = struct.pack(">HH", 0x10, len(device)) + bytes(device)
+    notification = bytearray(HEADER)
+    notification += struct.pack(">H", 0x0201)
+    notification += bytes([3, 2])
+    notification += struct.pack(">H", 1)
+    notification += bytes([1, 1])
+    notification += struct.pack(">H", len(payload))
+    notification += payload
+    notification += struct.pack(">H", crc16_ccitt(bytes(notification)))
+    notification += FOOTER
+    decoded = decode_notification(bytes(notification))
+    assert decoded[0]["tlvs"][0]["device_info"]["brand"] == "ExampleBrand"
 
     print("selftest ok")
 

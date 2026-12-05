@@ -138,6 +138,7 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
     }
 
     override fun onConnecting(name: String, address: String) {
+        dashboard.clearDeviceInfo()
         dashboard.setDevice(name, address)
         dashboard.setStatus("Connecting to $name...")
     }
@@ -163,6 +164,10 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
 
     override fun onTemperatures(info: BmsProtocol.TemperatureInfo) {
         dashboard.bindTemperatures(info)
+    }
+
+    override fun onDeviceInfo(info: BmsProtocol.DeviceInfo) {
+        dashboard.bindDeviceInfo(info)
     }
 
     override fun onRawNotification(bytes: ByteArray) {

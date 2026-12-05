@@ -52,6 +52,17 @@ object BmsProtocol {
         val prechargeTemperature: Double?
     )
 
+    data class DeviceInfo(
+        val productId: String?,
+        val serialNumber: String?,
+        val brand: String?,
+        val hardwareVersion: String?,
+        val softwareVersion: String?,
+        val protocolVersion: String?,
+        val batteryCode: String?,
+        val manufacturer: String?
+    )
+
     fun buildReadFrame(command: Int, session: Int = 1): ByteArray {
         val payload = byteArrayOf(
             (command ushr 8).toByte(),
@@ -175,6 +186,31 @@ object BmsProtocol {
         )
     }
 
+    fun parseDeviceInfo(value: ByteArray): DeviceInfo? {
+        if (value.isEmpty()) return null
+        val info = DeviceInfo(
+            productId = stringField(value, 0, 32),
+            serialNumber = stringField(value, 16, 72),
+            brand = stringField(value, 36, 104),
+            hardwareVersion = versionField(value, 52, 53),
+            softwareVersion = versionField(value, 54, 55),
+            protocolVersion = versionField(value, 56, 57),
+            batteryCode = stringField(value, 58, 196),
+            manufacturer = stringField(value, 98, 228)
+        )
+        val fields = listOf(
+            info.productId,
+            info.serialNumber,
+            info.brand,
+            info.hardwareVersion,
+            info.softwareVersion,
+            info.protocolVersion,
+            info.batteryCode,
+            info.manufacturer
+        )
+        return if (fields.all { it == null }) null else info
+    }
+
     fun crc16(data: ByteArray, offset: Int, length: Int): Int {
         var crc = 0xFFFF
         val end = offset + length
@@ -189,6 +225,23 @@ object BmsProtocol {
             }
         }
         return crc
+    }
+
+    private fun stringField(data: ByteArray, start: Int, end: Int): String? {
+        if (start >= data.size) return null
+        val stop = minOf(end, data.size)
+        var index = start
+        while (index < stop && data[index] != 0.toByte()) index++
+        if (index == start) return null
+        return String(data, start, index - start, Charsets.UTF_8).trim().ifBlank { null }
+    }
+
+    private fun versionField(data: ByteArray, major: Int, minor: Int): String? {
+        if (minor >= data.size) return null
+        val high = data[major].toInt() and 0xFF
+        val low = data[minor].toInt() and 0xFF
+        if (high == 0 && low == 0) return null
+        return "$high.$low"
     }
 
     private fun u16(data: ByteArray, offset: Int): Int {

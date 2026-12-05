@@ -349,18 +349,36 @@ needed for the doc).
 
 ## 8. Other payloads
 
-### Device info — cmd `0x10` (partial)
+### Device info — cmd `0x10` **[confirmed]**
 
 `BmsTlvProtocol.parseDeviceInfo` @ `0xda1768` returns: product id, serial
 number, brand, hardware version, software version, protocol version, battery
-code, manufacturer. Strings are extracted from a zero-padded 114-byte block
-(product at 0, serial at 16, brand at 36, battery code at 58, manufacturer at
-98).
+code and manufacturer. The strings are NUL-terminated with start offsets:
+product `0`, serial `16`, brand `36`, battery code `58`, manufacturer `98`.
+The decompiled parser bounds them with `0..32`, `16..72`, `36..104`,
+`58..196` and `98..228` before trimming at the first zero byte. The bounds
+overlap because each field stops at its own NUL. A complete real capture passed
+CRC validation and returned product id `IPB-12100`, brand `itel Energy` and
+manufacturer `ChunYin`; the serial number and battery code also decoded but are
+omitted here.
 
-**GAP:** the version-byte offsets in the decompiled parser (`52..57`) disagree
-with the mock builder (which writes the version bytes at `76..81`). Do not rely
-on those offsets until verified against a real capture; the string fields are
-safe.
+Version bytes are two-byte major/minor pairs at:
+
+| Off | Field | Real value |
+|---:|---|---|
+| `52-53` | hardware version | `1.3` |
+| `54-55` | software version | `1.10` |
+| `56-57` | protocol version | `1.23` |
+
+The real version block is `01 03 01 0A 01 17`. This confirms the
+`parseDeviceInfo` offsets; the mock builder's `76-81` offsets are wrong and
+should not be used as protocol evidence.
+
+**Length note:** the real `0x10` value is 114 bytes (`0x72`) and the response
+payload is 118 bytes (`0x76`). The decompiled parser's `228` outer bound is a
+maximum slice, not a required payload length. `parse_device_info` clamps each
+bound to the supplied value and stops at NUL, so 114-byte and longer values
+decode without raising.
 
 ### Alarm status — cmd `0x39` (partial)
 
@@ -391,9 +409,11 @@ interpreted. **GAP.**
    - offset 5 semantics and whether the session id is echoed
 2. Compare `total_voltage` with `sum(cell_voltages)`; the real unit confirmed
    `/100`, but keep the check for other firmware variants.
-3. For alarm/system-status/history blocks, capture a payload and align it with
+3. `0x10` strings, version pairs and the 114-byte length are confirmed on one
+   unit; capture other models/firmware to check variation.
+4. For alarm/system-status/history blocks, capture a payload and align it with
    `BmsSystemStatus.toString` / `AlarmStatus`.
-4. Large reads may arrive as type-7 fragments; decode the fragment
+5. Large reads may arrive as type-7 fragments; decode the fragment
    index/count fields before relying on `0x15` or history records.
 
 ---
@@ -409,10 +429,12 @@ interpreted. **GAP.**
 - `parse_battery_status(value, voltage_divisor=100)`
 - `parse_cell_voltages(value)`
 - `parse_temperature_info(value)`
+- `parse_device_info(value)`
 - CLI: `python3 bms_protocol.py <hex bytes>` prints the parsed frame and TLVs
 
 It has a self-test (`python3 bms_protocol.py --selftest`) that round-trips a
-request frame and decodes the mock battery-status payload above.
+request frame and decodes the mock battery-status payload plus a synthetic
+device-info value.
 
 Additional reference material:
 
@@ -421,7 +443,7 @@ Additional reference material:
 - [`docs/research-notes.md`](docs/research-notes.md) - command grouping,
   response dispatch and field notes.
 - [`docs/test-vectors.md`](docs/test-vectors.md) - request frame, mock status,
-  real-unit check and cell/temperature vectors.
+  real-unit check, cell/temperature and device-info vectors.
 - [`docs/open-gaps.md`](docs/open-gaps.md) - unverified fields and capture plan.
 
 ---
