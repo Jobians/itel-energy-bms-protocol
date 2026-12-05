@@ -8,6 +8,11 @@ This project is independent research. It is not affiliated with, endorsed by,
 or supported by itel, its battery suppliers, or any related vendor. Product
 names are used only to describe compatibility.
 
+<p align="center">
+  <img src="docs/images/reference-app.png" alt="BMS Battery Monitor reference app dashboard with sample telemetry" width="360">
+</p>
+<p align="center"><em>Android reference app dashboard with sample telemetry.</em></p>
+
 ## Contents
 
 - [`PROTOCOL.md`](PROTOCOL.md) - the protocol notes: GATT layout, frame/CRC
@@ -82,7 +87,7 @@ notes.
 ## Verification status
 
 - Python self-test passes.
-- Android debug build and lint are expected to pass on a current Android SDK.
+- Android debug and signed release builds pass, and lint reports no issues.
 - Battery status, cell voltage and temperature layouts are confirmed from
   decompiled app logic, mock payloads and a real-unit status capture.
 - Device-info version bytes, alarm bit meanings, system status, and large

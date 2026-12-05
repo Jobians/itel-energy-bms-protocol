@@ -11,5 +11,9 @@ __pycache__/
 *.pyc
 .env
 .env.*
+*.keystore
+*.jks
+*.p12
+*.b64
 work/
 captures/

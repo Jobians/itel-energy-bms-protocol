@@ -2,6 +2,13 @@ plugins {
   id("com.android.application")
 }
 
+val releaseSigningReady = listOf(
+  "ANDROID_KEYSTORE_PATH",
+  "ANDROID_KEYSTORE_PASSWORD",
+  "ANDROID_KEY_ALIAS",
+  "ANDROID_KEY_PASSWORD"
+).all { !System.getenv(it).isNullOrBlank() }
+
 android {
   compileSdk = 37
   namespace = "dev.jt.bmsmonitor"
@@ -10,9 +17,28 @@ android {
   defaultConfig {
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "0.1.0"
+    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+    versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
     applicationId = "dev.jt.bmsmonitor"
+  }
+
+  signingConfigs {
+    if (releaseSigningReady) {
+      create("release") {
+        storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))
+        storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+        keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      if (releaseSigningReady) {
+        signingConfig = signingConfigs.getByName("release")
+      }
+    }
   }
 
   compileOptions {
