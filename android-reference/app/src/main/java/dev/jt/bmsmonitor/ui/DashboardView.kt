@@ -3,6 +3,7 @@ package dev.jt.bmsmonitor.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -22,6 +23,7 @@ import dev.jt.bmsmonitor.ui.Theme.MEDIUM
 import dev.jt.bmsmonitor.ui.Theme.MUTED
 import dev.jt.bmsmonitor.ui.Theme.RED
 import dev.jt.bmsmonitor.ui.Theme.STROKE
+import dev.jt.bmsmonitor.ui.Theme.SURFACE_HIGH
 import dev.jt.bmsmonitor.ui.Theme.SURFACE
 import dev.jt.bmsmonitor.ui.Theme.TEXT
 
@@ -43,6 +45,10 @@ class DashboardView(
     companion object {
         /** Exposed so MainActivity can colour the system bars. */
         val BACKGROUND: Int = Theme.BACKGROUND
+
+        private const val NO_DEVICE_NAME = "No battery connected"
+        private const val NO_DEVICE_HINT = "Tap Scan to begin"
+        private const val INITIAL_STATUS = "Ready. Scan for your battery."
     }
 
     // Header
@@ -63,6 +69,17 @@ class DashboardView(
     private lateinit var deviceSerialValue: TextView
     private lateinit var deviceManufacturerValue: TextView
     private lateinit var deviceFirmwareValue: TextView
+    private lateinit var deviceInfoCard: LinearLayout
+    private lateinit var deviceInfoBody: LinearLayout
+    private lateinit var deviceInfoToggle: TextView
+    private var deviceInfoExpanded = false
+
+    // Header text: scan name/address until device info arrives, then "Brand Model" + serial.
+    private var scanName = ""
+    private var scanAddress = ""
+    private var infoTitle: String? = null
+    private var serial: String? = null
+    private var serialRevealed = false
 
     // Charge hero
     private lateinit var socRing: RingGauge
@@ -114,11 +131,11 @@ class DashboardView(
         addView(root, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         buildHeader(root)
         buildDevices(root)
-        buildDeviceInfo(root)
         buildSoc(root)
         buildMetrics(root)
         buildCells(root)
         buildTemperatures(root)
+        buildDeviceInfo(root)
         buildDebug(root)
         setConnected(false)
         setReady(false)
@@ -127,43 +144,63 @@ class DashboardView(
     // ───────────────────────── Sections ─────────────────────────
 
     private fun buildHeader(root: LinearLayout) {
-        val top = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val info = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        info.addView(textView("Battery monitor", 13f, ACCENT, MEDIUM))
-        deviceNameText = textView("No battery connected", 22f, TEXT, MEDIUM).apply {
+        root.addView(buildTitleRow(), matchWrap(16))
+        root.addView(buildControls(), matchWrap(10))
+        root.addView(buildStatus(), matchWrap(16))
+    }
+
+    private fun buildTitleRow(): LinearLayout {
+        deviceNameText = textView(NO_DEVICE_NAME, 22f, TEXT, MEDIUM).apply {
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            ellipsize = TextUtils.TruncateAt.END
         }
-        deviceAddressText = textView("Tap Scan to begin", 13f, MUTED)
-        info.addView(deviceNameText, topParams(4))
-        info.addView(deviceAddressText, topParams(3))
-        top.addView(info, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        deviceAddressText = textView(NO_DEVICE_HINT, 13f, MUTED).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+            setOnClickListener { toggleSerial() }
+        }
+        val info = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(textView("Battery monitor", 13f, ACCENT, MEDIUM))
+            addView(deviceNameText, topParams(4))
+            addView(deviceAddressText, topParams(3))
+        }
 
         connectionBadge = badge()
-        top.addView(
-            connectionBadge,
-            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(12) }
-        )
-        root.addView(top, matchWrap(16))
 
-        val controls = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            // Weighted info column lets long names ellipsize instead of pushing the badge off-screen.
+            addView(info, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(
+                connectionBadge,
+                LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(12) }
+            )
+        }
+    }
+
+    private fun buildControls(): LinearLayout {
         scanButton = actionButton("Scan", ButtonStyle.PRIMARY) { onScan() }
         refreshButton = actionButton("Refresh", ButtonStyle.TONAL) { onRefresh() }
         disconnectButton = actionButton("Disconnect", ButtonStyle.DANGER) { onDisconnect() }
-        controls.addView(scanButton, buttonParams(8))
-        controls.addView(refreshButton, buttonParams(8))
-        controls.addView(disconnectButton, buttonParams(0))
-        root.addView(controls, matchWrap(10))
 
-        statusText = textView("Ready. Scan for your battery.", 12f, MUTED).apply {
-            background = roundedBg(SURFACE, 14)
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            setLineSpacing(0f, 1.1f)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(scanButton, buttonParams(0))
+            addView(refreshButton, buttonParams(8))
+            addView(disconnectButton, buttonParams(0))
         }
-        root.addView(statusText, matchWrap(16))
+    }
+
+    private fun buildStatus(): TextView {
+        statusText = textView(INITIAL_STATUS, 12f, MUTED).apply {
+            setPadding(dp(2), 0, dp(2), 0)
+            setLineSpacing(0f, 1.1f)
+            // Let screen readers announce status changes (scanning, errors, connected).
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        return statusText
     }
 
     private fun buildDevices(root: LinearLayout) {
@@ -188,59 +225,85 @@ class DashboardView(
     }
 
     private fun buildDeviceInfo(root: LinearLayout) {
-        val card = card(radius = 20)
-        root.addView(card, matchWrap(16))
-        card.addView(textView("Device details", 15f, TEXT, MEDIUM))
+        deviceInfoCard = card(radius = 20).apply { visibility = GONE }
+        root.addView(deviceInfoCard, matchWrap(8))
 
-        deviceBrandValue = infoValue()
         deviceModelValue = infoValue()
-        deviceSerialValue = infoValue()
+        deviceBrandValue = infoValue()
         deviceManufacturerValue = infoValue()
         deviceFirmwareValue = infoValue()
+        deviceSerialValue = infoValue().apply {
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        }
 
-        addDeviceInfoRow(card, "Brand", deviceBrandValue, divider = false)
-        addDeviceInfoRow(card, "Model", deviceModelValue, divider = true)
-        addDeviceInfoRow(card, "Serial", deviceSerialValue, divider = true)
-        addDeviceInfoRow(card, "Manufacturer", deviceManufacturerValue, divider = true)
-        addDeviceInfoRow(card, "Firmware", deviceFirmwareValue, divider = true)
+        // Tappable header; details stay collapsed until the person asks for them.
+        deviceInfoToggle = textView("Show", 12f, ACCENT, MEDIUM)
+        val head = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            setOnClickListener { toggleDeviceInfo() }
+            addView(
+                textView("Device details", 15f, TEXT, MEDIUM),
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            )
+            addView(deviceInfoToggle)
+        }
+        deviceInfoCard.addView(head)
+
+        deviceInfoBody = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = GONE
+            addView(
+                infoRow("Model", deviceModelValue, "Brand", deviceBrandValue),
+                topParams(12)
+            )
+            addView(
+                infoRow("Manufacturer", deviceManufacturerValue, "Firmware", deviceFirmwareValue),
+                topParams(8)
+            )
+            addView(infoTile("Serial number", deviceSerialValue), topParams(8))
+        }
+        deviceInfoCard.addView(deviceInfoBody)
+    }
+
+    private fun toggleDeviceInfo() {
+        deviceInfoExpanded = !deviceInfoExpanded
+        deviceInfoBody.visibility = if (deviceInfoExpanded) VISIBLE else GONE
+        deviceInfoToggle.text = if (deviceInfoExpanded) "Hide" else "Show"
     }
 
     private fun infoValue(): TextView {
-        return textView("—", 14f, TEXT, MEDIUM).apply {
-            gravity = Gravity.END
+        return textView("—", 15f, TEXT, MEDIUM).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
     }
 
-    private fun addDeviceInfoRow(
-        card: LinearLayout,
-        label: String,
-        value: TextView,
-        divider: Boolean
-    ) {
-        if (divider) {
-            card.addView(
-                horizontalDivider(),
-                LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply {
-                    topMargin = dp(12)
-                    bottomMargin = dp(12)
-                }
-            )
+    private fun infoTile(label: String, value: TextView): LinearLayout {
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(SURFACE_HIGH, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(textView(label, 12f, MUTED))
+            addView(value, topParams(4))
         }
-        val row = LinearLayout(context).apply {
+    }
+
+    private fun infoRow(
+        leftLabel: String,
+        leftValue: TextView,
+        rightLabel: String,
+        rightValue: TextView
+    ): LinearLayout {
+        return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(textView(label, 13f, MUTED))
             addView(
-                value,
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(12) }
+                infoTile(leftLabel, leftValue),
+                LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginEnd = dp(8) }
             )
-        }
-        if (divider) {
-            card.addView(row)
-        } else {
-            card.addView(row, topParams(12))
+            addView(infoTile(rightLabel, rightValue), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         }
     }
 
@@ -405,7 +468,7 @@ class DashboardView(
 
     private fun buildTemperatures(root: LinearLayout) {
         val card = card(radius = 20)
-        root.addView(card, matchWrap(8))
+        root.addView(card, matchWrap(16))
         card.addView(textView("Temperatures", 15f, TEXT, MEDIUM))
         tempsContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         card.addView(tempsContainer, topParams(12))
@@ -449,24 +512,74 @@ class DashboardView(
     }
 
     fun setDevice(name: String, address: String) {
-        deviceNameText.text = name.ifBlank { "No battery connected" }
-        deviceAddressText.text = address.ifBlank { "Tap Scan to begin" }
+        scanName = name
+        scanAddress = address
+        refreshHeaderText()
     }
 
     fun clearDeviceInfo() {
-        deviceBrandValue.text = "—"
         deviceModelValue.text = "—"
-        deviceSerialValue.text = "—"
+        deviceBrandValue.text = "—"
         deviceManufacturerValue.text = "—"
         deviceFirmwareValue.text = "—"
+        serial = null
+        serialRevealed = false
+        deviceSerialValue.text = "—"
+        deviceInfoCard.visibility = GONE
+        infoTitle = null
+        refreshHeaderText()
     }
 
     fun bindDeviceInfo(info: BmsProtocol.DeviceInfo) {
-        deviceBrandValue.text = info.brand ?: "—"
         deviceModelValue.text = info.productId ?: "—"
-        deviceSerialValue.text = info.serialNumber ?: "—"
+        deviceBrandValue.text = info.brand ?: "—"
         deviceManufacturerValue.text = info.manufacturer ?: "—"
         deviceFirmwareValue.text = info.softwareVersion ?: "—"
+        serial = info.serialNumber?.takeIf { it.isNotBlank() }
+        deviceSerialValue.text = serial ?: "—"
+        val hasAny = listOf(
+            info.productId, info.brand, info.manufacturer, info.softwareVersion, info.serialNumber
+        ).any { !it.isNullOrBlank() }
+        deviceInfoCard.visibility = if (hasAny) VISIBLE else GONE
+
+        infoTitle = listOf(info.brand, info.productId)
+            .filter { !it.isNullOrBlank() }
+            .joinToString(" ")
+            .ifBlank { null }
+        refreshHeaderText()
+    }
+
+    private fun refreshHeaderText() {
+        deviceNameText.text = infoTitle ?: scanName.ifBlank { NO_DEVICE_NAME }
+        deviceAddressText.text = serialText() ?: scanAddress.ifBlank { NO_DEVICE_HINT }
+        deviceAddressText.contentDescription = when {
+            serial == null -> null
+            serialRevealed -> "Serial number. Tap to hide."
+            else -> "Serial number hidden. Tap to show."
+        }
+    }
+
+    /** The serial as it should currently be shown: masked until the person taps it. */
+    private fun serialText(): String? {
+        val value = serial ?: return null
+        return if (serialRevealed) value else maskSerial(value)
+    }
+
+    private fun toggleSerial() {
+        if (serial == null) return
+        serialRevealed = !serialRevealed
+        refreshHeaderText()
+    }
+
+    /** Keeps the ends and hides the middle, e.g. 7B06•••••••5F32. */
+    private fun maskSerial(value: String): String {
+        val keep = when {
+            value.length >= 10 -> 4
+            value.length >= 6 -> 2
+            else -> 0
+        }
+        if (keep == 0) return "•".repeat(value.length)
+        return value.take(keep) + "•".repeat(value.length - keep * 2) + value.takeLast(keep)
     }
 
     fun setConnected(connected: Boolean) {
@@ -508,9 +621,14 @@ class DashboardView(
     }
 
     private fun updateButtons() {
-        setEnabledLook(scanButton, !connected)
-        setEnabledLook(refreshButton, connected && ready)
-        setEnabledLook(disconnectButton, connected)
+        // Show only the actions that make sense: Scan alone when disconnected,
+        // Refresh + Disconnect when connected.
+        scanButton.visibility = if (connected) GONE else VISIBLE
+        refreshButton.visibility = if (connected) VISIBLE else GONE
+        disconnectButton.visibility = if (connected) VISIBLE else GONE
+        setEnabledLook(scanButton, true)
+        setEnabledLook(refreshButton, ready)
+        setEnabledLook(disconnectButton, true)
     }
 
     private fun setEnabledLook(button: Button, enabled: Boolean) {

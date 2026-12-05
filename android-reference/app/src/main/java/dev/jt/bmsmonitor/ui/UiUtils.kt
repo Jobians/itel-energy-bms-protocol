@@ -30,10 +30,15 @@ internal fun fmt(value: Double, decimals: Int): String {
 }
 
 internal fun formatDuration(hours: Double): String {
-    return if (hours >= 1.0) {
-        String.format(Locale.US, "%.1f h", hours)
-    } else {
-        "${(hours * 60).roundToInt().coerceAtLeast(1)} min"
+    return when {
+        hours >= 24.0 -> {
+            val totalHours = hours.roundToInt()
+            val days = totalHours / 24
+            val rest = totalHours % 24
+            if (rest == 0) "${days}d" else "${days}d ${rest}h"
+        }
+        hours >= 1.0 -> String.format(Locale.US, "%.1f h", hours)
+        else -> "${(hours * 60).roundToInt().coerceAtLeast(1)} min"
     }
 }
 

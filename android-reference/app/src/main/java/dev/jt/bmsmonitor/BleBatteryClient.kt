@@ -58,6 +58,8 @@ class BleBatteryClient(
         private const val POLL_INTERVAL_MS = 5000L
         private const val SCAN_TIMEOUT_MS = 12000L
         private const val NO_RESPONSE_DELAY_MS = 250L
+        private const val REFRESH_TIMEOUT_MS = 4000L
+        private const val STATUS_STREAMING = "Live data is streaming from the battery."
 
         fun requiredPermissions(): Array<String> {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -93,6 +95,7 @@ class BleBatteryClient(
     private var writeInFlight = false
     private var pollCount = 0
     private var deviceInfoRequested = false
+    private var refreshPending = false
     private var session = 0
     private var deviceName = ""
     private var deviceAddress = ""
@@ -101,6 +104,10 @@ class BleBatteryClient(
         if (!scanning) return@Runnable
         stopScan()
         listener.onScanFinished()
+    }
+
+    private val refreshTimeout = Runnable {
+        finishRefresh("No response from the battery yet. Waiting for the next update.")
     }
 
     private val pollRunnable = object : Runnable {
@@ -223,7 +230,23 @@ class BleBatteryClient(
         enqueueWrite(BmsProtocol.buildReadFrame(0x11, nextSession()))
         enqueueWrite(BmsProtocol.buildReadFrame(0x12, nextSession()))
         enqueueWrite(BmsProtocol.buildReadFrame(0x14, nextSession()))
+        refreshPending = true
         listener.onStatus("Refreshing battery data...")
+        handler.removeCallbacks(refreshTimeout)
+        handler.postDelayed(refreshTimeout, REFRESH_TIMEOUT_MS)
+    }
+
+    /** Replaces the "Refreshing..." status once the refresh is answered (or times out). */
+    private fun finishRefresh(message: String) {
+        handler.removeCallbacks(refreshTimeout)
+        if (!refreshPending) return
+        refreshPending = false
+        listener.onStatus(message)
+    }
+
+    private fun cancelRefresh() {
+        refreshPending = false
+        handler.removeCallbacks(refreshTimeout)
     }
 
     fun close() {
@@ -240,6 +263,7 @@ class BleBatteryClient(
 
     private fun disconnectInternal(notify: Boolean, message: String) {
         stopPolling()
+        cancelRefresh()
         writeQueue.clear()
         writeInFlight = false
         deviceInfoRequested = false
@@ -363,6 +387,7 @@ class BleBatteryClient(
                     }
                     0x11 -> BmsProtocol.parseBatteryStatus(tlv.value)?.let {
                         listener.onBatteryStatus(it)
+                        finishRefresh(STATUS_STREAMING)
                     }
                     0x12 -> BmsProtocol.parseCellVoltages(tlv.value)?.let {
                         listener.onCellVoltages(it)
@@ -517,7 +542,7 @@ class BleBatteryClient(
             startPolling()
             handler.post {
                 listener.onReady()
-                listener.onStatus("Live data is streaming from the battery.")
+                listener.onStatus(STATUS_STREAMING)
             }
         }
 
@@ -567,6 +592,7 @@ class BleBatteryClient(
 
     private fun closeGatt(connection: BluetoothGatt, message: String, notify: Boolean) {
         stopPolling()
+        cancelRefresh()
         writeQueue.clear()
         writeInFlight = false
         deviceInfoRequested = false

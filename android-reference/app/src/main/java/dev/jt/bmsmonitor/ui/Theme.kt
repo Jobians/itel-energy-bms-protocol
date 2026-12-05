@@ -9,7 +9,7 @@ object Theme {
     val SURFACE: Int = 0xFF121A2B.toInt()
     val SURFACE_HIGH: Int = 0xFF1A2438.toInt()
     val STROKE: Int = 0xFF222D45.toInt()
-    val TRACK: Int = 0xFF202B42.toInt()
+    val TRACK: Int = 0xFF263350.toInt()
 
     // Content
     val TEXT: Int = 0xFFEAF0FA.toInt()

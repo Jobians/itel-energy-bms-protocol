@@ -11,6 +11,7 @@ import android.widget.TextView
 import dev.jt.bmsmonitor.ui.Theme.ACCENT
 import dev.jt.bmsmonitor.ui.Theme.AMBER
 import dev.jt.bmsmonitor.ui.Theme.BACKGROUND
+import dev.jt.bmsmonitor.ui.Theme.GREEN
 import dev.jt.bmsmonitor.ui.Theme.MEDIUM
 import dev.jt.bmsmonitor.ui.Theme.MUTED
 import dev.jt.bmsmonitor.ui.Theme.RED
@@ -112,9 +113,9 @@ internal fun View.setBadge(view: TextView, text: String, accent: Int, dot: Boole
             setColor(accent)
             setSize(dp(7), dp(7))
         }
-        view.setCompoundDrawablesRelative(circle, null, null, null)
+        view.setCompoundDrawablesRelativeWithIntrinsicBounds(circle, null, null, null)
     } else {
-        view.setCompoundDrawablesRelative(null, null, null, null)
+        view.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
     }
 }
 
@@ -162,7 +163,23 @@ internal fun View.temperatureTile(item: TempItem): LinearLayout {
         orientation = LinearLayout.VERTICAL
         background = roundedBg(SURFACE_HIGH, 14)
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        addView(textView(item.label, 12f, MUTED))
+        val dotColor = when {
+            item.value == "—" -> MUTED
+            item.color == RED -> RED
+            item.color == AMBER -> AMBER
+            else -> GREEN
+        }
+        val dot = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(dotColor)
+            setSize(dp(6), dp(6))
+        }
+        addView(
+            textView(item.label, 12f, MUTED).apply {
+                compoundDrawablePadding = dp(6)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null)
+            }
+        )
         addView(
             tabular(textView(item.value, 17f, item.color, MEDIUM)),
             topParams(4)

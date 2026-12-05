@@ -3,11 +3,18 @@ package dev.jt.bmsmonitor.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.min
 import dev.jt.bmsmonitor.ui.Theme.ACCENT
 import dev.jt.bmsmonitor.ui.Theme.AMBER
@@ -20,8 +27,9 @@ import dev.jt.bmsmonitor.ui.Theme.TRACK
 /** 270° ring gauge with an animated progress arc. */
 internal class RingGauge(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
-    private val strokeWidth = 16f * density
+    private val strokeWidth = 14f * density
     private val rect = RectF()
+    private val matrix = Matrix()
     private var fraction = 0f
     private var animator: ValueAnimator? = null
 
@@ -34,9 +42,10 @@ internal class RingGauge(context: Context) : View(context) {
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = this@RingGauge.strokeWidth
-        strokeCap = Paint.Cap.ROUND
+        strokeCap = Paint.Cap.BUTT
         color = MUTED
     }
+    private val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
     var color: Int = MUTED
         set(value) {
@@ -69,8 +78,38 @@ internal class RingGauge(context: Context) : View(context) {
         rect.set(inset, inset, width - inset, height - inset)
         canvas.drawArc(rect, 135f, 270f, false, trackPaint)
         if (fraction > 0f) {
-            canvas.drawArc(rect, 135f, 270f * fraction, false, arcPaint)
+            // Gradient runs along the filled part only: soft tail, full-strength head.
+            val sweep = 270f * fraction
+            val cx = width / 2f
+            val cy = height / 2f
+            arcPaint.shader = SweepGradient(
+                cx, cy,
+                intArrayOf(blend(color, TRACK, 0.55f), color),
+                floatArrayOf(0f, (sweep / 360f).coerceAtLeast(0.002f))
+            ).also {
+                matrix.setRotate(135f, cx, cy)
+                it.setLocalMatrix(matrix)
+            }
+            canvas.drawArc(rect, 135f, sweep, false, arcPaint)
+
+            // Round caps are drawn by hand: a stroke cap on a sweep gradient wraps around
+            // and paints the head colour onto the tail.
+            val radius = rect.width() / 2f
+            capPaint.color = blend(color, TRACK, 0.55f)
+            drawCap(canvas, cx, cy, radius, 135f)
+            capPaint.color = color
+            drawCap(canvas, cx, cy, radius, 135f + sweep)
         }
+    }
+
+    private fun drawCap(canvas: Canvas, cx: Float, cy: Float, radius: Float, angle: Float) {
+        val rad = Math.toRadians(angle.toDouble())
+        canvas.drawCircle(
+            cx + radius * cos(rad).toFloat(),
+            cy + radius * sin(rad).toFloat(),
+            strokeWidth / 2f,
+            capPaint
+        )
     }
 
     override fun onDetachedFromWindow() {
@@ -145,7 +184,11 @@ internal class CellBars(context: Context) : View(context) {
             // Scale 2.5–4.3 V covers LFP through NMC packs.
             val fill = ((mv - 2500f) / 1800f).coerceIn(0.05f, 1f)
             rect.set(x, bottom - areaH * fill, x + barW, bottom)
-            barPaint.color = if (unbalanced && (mv == high || mv == low)) AMBER else ACCENT
+            val barColor = if (unbalanced && (mv == high || mv == low)) AMBER else ACCENT
+            barPaint.shader = LinearGradient(
+                0f, bottom - areaH * fill, 0f, bottom,
+                barColor, barColor.withAlpha(120), Shader.TileMode.CLAMP
+            )
             canvas.drawRoundRect(rect, radius, radius, barPaint)
 
             val cx = x + barW / 2f
@@ -156,4 +199,13 @@ internal class CellBars(context: Context) : View(context) {
             canvas.drawText("${index + 1}", cx, height - 4f * density, labelPaint)
         }
     }
+}
+
+private fun blend(from: Int, to: Int, ratio: Float): Int {
+    fun mix(a: Int, b: Int) = (a + (b - a) * ratio).toInt()
+    return Color.rgb(
+        mix(Color.red(from), Color.red(to)),
+        mix(Color.green(from), Color.green(to)),
+        mix(Color.blue(from), Color.blue(to))
+    )
 }

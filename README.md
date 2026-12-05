@@ -9,9 +9,9 @@ or supported by itel, its battery suppliers, or any related vendor. Product
 names are used only to describe compatibility.
 
 <p align="center">
-  <img src="docs/images/reference-app.png" alt="BMS Battery Monitor reference app dashboard with sample telemetry" width="360">
+  <img src="docs/images/reference-app.png" alt="BMS Battery Monitor reference app dashboard tested on an itel Energy IPB-12100" width="360">
 </p>
-<p align="center"><em>Android reference app dashboard with sample telemetry.</em></p>
+<p align="center"><em>Android reference app dashboard tested on an itel Energy IPB-12100.</em></p>
 
 ## Contents
 
