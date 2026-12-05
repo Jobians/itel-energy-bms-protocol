@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Navy background with a soft inner disc (same tones as the app) -->
+    <background>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:fillColor="#0A101C"
+                android:pathData="M0,0h108v108h-108z" />
+            <path
+                android:fillColor="#121A2B"
+                android:pathData="M54,54m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+        </vector>
+    </background>
+
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+
+    <!-- Android 13+ themed icon: only the alpha channel is used -->
+    <monochrome>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path
+                android:pathData="M36.322,71.678A25,25 0 1 1 71.678,71.678"
+                android:strokeColor="#59000000"
+                android:strokeWidth="7"
+                android:strokeLineCap="round" />
+            <path
+                android:pathData="M36.322,71.678A25,25 0 1 1 77.097,44.433"
+                android:strokeColor="#FF000000"
+                android:strokeWidth="7"
+                android:strokeLineCap="round" />
+            <path
+                android:fillColor="#FF000000"
+                android:strokeColor="#FF000000"
+                android:strokeWidth="1.5"
+                android:strokeLineJoin="round"
+                android:pathData="M58,38L46,56L53,56L50,70L62,51L55,51Z" />
+        </vector>
+    </monochrome>
+</adaptive-icon>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Gauge track: 270 degree ring, open at the bottom -->
+    <path
+        android:pathData="M36.322,71.678A25,25 0 1 1 71.678,71.678"
+        android:strokeColor="#2A3650"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+
+    <!-- Gauge progress (about 75 percent) in the app accent colour -->
+    <path
+        android:pathData="M36.322,71.678A25,25 0 1 1 77.097,44.433"
+        android:strokeColor="#4CC9F0"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+
+    <!-- Charge bolt -->
+    <path
+        android:fillColor="#EAF0FA"
+        android:strokeColor="#EAF0FA"
+        android:strokeWidth="1.5"
+        android:strokeLineJoin="round"
+        android:pathData="M58,38L46,56L53,56L50,70L62,51L55,51Z" />
+</vector>
