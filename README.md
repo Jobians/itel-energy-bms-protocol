@@ -102,6 +102,13 @@ notes.
 Runtime BLE testing requires physical hardware. There is no emulator substitute
 for a real BLE GATT connection.
 
+## Troubleshooting
+
+**First connection times out (status 147).** The phone's Bluetooth can hold a
+stale link from a previous session. Tap Connect a second time, which usually
+works. If it still times out, turn phone Bluetooth off and on, then rescan. This
+is a phone-side issue, not a BMS or protocol error.
+
 ## Safety and legal notes
 
 - This is monitoring software, not a battery management or safety system. Do
