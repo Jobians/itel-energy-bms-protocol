@@ -21,12 +21,30 @@ names are used only to describe compatibility.
   for request frames, status, cell voltages, temperatures and device info.
 - [`android-reference/`](android-reference/) - small native Android app that
   scans for the BMS, subscribes to notifications, displays decoded telemetry
-  and device identity, and includes a confirmation-gated BMS sleep/power-off
-  action.
+  and device identity, and includes Sleep Mode.
 - [`docs/`](docs/) - research methodology, test vectors, extracted findings and
   open gaps.
-- `LICENSE` - MIT for source code.
-- `LICENSE-CC-BY-4.0` - CC BY 4.0 for documentation.
+
+## Features not in the vendor app
+
+**Sleep Mode** is the main reason this app exists. Tap one button to cut power
+to your devices and the battery's screen, straight from your phone, without
+reaching for the battery. It asks you to confirm first. The vendor app doesn't
+have it.
+
+<p align="center">
+  <img src="docs/images/sleep-mode.png" alt="Sleep Mode card and confirmation dialog in the reference app" width="320">
+</p>
+
+More extras you get here (checked on an IPB-12100, December 2026):
+
+- Live power use in watts.
+- How long until the battery is full, or how long it will last when
+  discharging.
+- The voltage of each cell as bars, so an uneven battery is easy to spot.
+- Whether the cells are balanced.
+- The temperature of all four sensors.
+- A raw data view that shows exactly what the battery sends.
 
 ## Quick start
 
@@ -52,10 +70,8 @@ gradle :app:assembleDebug
 The debug APK is written to
 `android-reference/app/build/outputs/apk/debug/app-debug.apk`.
 
-The app targets Android 14+ behaviour, has `minSdk 24`, and uses only the
-platform Android SDK (no Compose, AppCompat or third-party UI libraries). It
-needs Bluetooth scan/connect permissions and, on Android 12+, the runtime
-Bluetooth permissions.
+Requires Android 7.0 or newer. The app asks for Bluetooth permission the first
+time you scan.
 
 ## Protocol at a glance
 
@@ -111,20 +127,14 @@ is a phone-side issue, not a BMS or protocol error.
 
 ## Safety and legal notes
 
-- This is monitoring software, not a battery management or safety system. Do
-  not use it as the only source of truth for charging, discharging, protection
-  or emergency decisions.
-- Writing arbitrary values to a BMS can damage the battery or create a safety
-  hazard. The reference app exposes one write action, `0x83=1`
-  (BMS power off/sleep), behind a confirmation dialog. It turns off display and
-  load output, but BLE may remain connectable; reconnecting can wake the BMS.
-  Do not rely on it as a service disconnect. Prefer read-only use unless you
-  understand the protection settings and have a safe test setup.
-- This repository does not contain vendor APKs, decompiled application code,
-  extracted proprietary assets, signing keys, API keys or private captures.
-  Findings are summarized in original words.
-- If you use this work, you are responsible for complying with local law and
-  any agreements that apply to your device.
+- This is monitoring software, not a safety system. Do not use it as your only
+  source for charging, discharging or protection decisions.
+- Sleep Mode (`0x83=1`) is the only write action, and it asks for confirmation.
+  It is not a service disconnect (see the notes above on how it wakes). Writing
+  other values to a BMS can damage the battery.
+- This repository contains no vendor APKs, decompiled code, proprietary assets
+  or private captures. Findings are written in original words.
+- You are responsible for following local law and any agreements for your device.
 
 ## License
 
