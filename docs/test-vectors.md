@@ -28,6 +28,48 @@ python3 bms_protocol.py "aa55020103020001010101000400110000db0755aa"
 python3 bms_protocol.py --selftest
 ```
 
+## BMS power-off / sleep write (`0x83`)
+
+Tested on an `itel Energy IPB-12100` (firmware `1.10`, protocol `1.23`).
+
+Power off / sleep:
+
+```text
+AA 55 02 01 03 02 00 01 01 01 00 05 00 83 00 01 01 30 51 55 AA
+```
+
+Normal/cancel value:
+
+```text
+AA 55 02 01 03 02 00 01 01 01 00 05 00 83 00 01 00 20 70 55 AA
+```
+
+Frame fields:
+
+- type `0x03`
+- payload length `5`
+- TLV command `0x0083`, length `1`
+- value `0x01` = power off, `0x00` = vendor normal/cancel value
+- CRC `0x3051` for power off, `0x2070` for normal
+- the session id varies per send; the frames above use session `1`
+
+Observed behavior:
+
+- `0x83=1` immediately turned off the display and load output.
+- The active BLE connection dropped, but the BMS remained connectable and
+  advertising.
+- Reconnecting over BLE woke the BMS within about 5 seconds. That wake
+  connection dropped with Android GATT status `8` (`GATT_CONN_TIMEOUT`), then
+  the display and load output returned.
+- A second connection stayed up after the BMS was awake.
+- `0x83=0` was accepted while awake but had no visible effect. Its effect on a
+  sleeping BMS is not established.
+- `0x84` (timed wakeup) and `0x85` (restart) were not tested.
+
+Do not send `0x83=1` on a battery powering a critical load. It is not a
+guaranteed hard shutdown: BLE can remain active, and reconnecting may wake the
+BMS and restore output. If the battery must stay off, do not reconnect over BLE.
+
 ## Battery status mock
 
 Value bytes relative to the `0x11` TLV value:

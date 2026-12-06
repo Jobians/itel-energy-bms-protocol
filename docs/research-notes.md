@@ -7,7 +7,8 @@ See [`../PROTOCOL.md`](../PROTOCOL.md) for byte layouts and confidence tags.
 
 ## Command groups
 
-The app exposes many read requests. The monitoring-relevant ones are:
+The app exposes many read requests and a few settings writes. The
+monitoring-relevant reads are:
 
 | Command | Purpose |
 |---:|---|
@@ -50,6 +51,26 @@ The cell screen refresh sequence is:
 For a dashboard, `0x11` is enough for the main numbers. Poll `0x12` and `0x14`
 less often, and wait for the previous response or roughly 200 ms before sending
 the next request.
+
+## Control writes
+
+The settings model maps several commands that are not part of the read-only
+dashboard path:
+
+| Command | Purpose | Status |
+|---:|---|---|
+| `0x83` | BMS sleep control | **Confirmed as soft power-off/sleep on IPB-12100; BLE may stay active** |
+| `0x84` | Timed wakeup time | Mapped, not tested |
+| `0x85` | BMS restart | Mapped, not tested |
+
+`OtherParamsConfig` maps `SLEEP_CONTROL` to `0x83`. The settings writer builds a
+one-byte value: `1` turns off display and load output and `0` is the vendor
+normal/cancel value. On the tested unit, `0x83=1` cut display and output, and
+the active BLE link dropped, but the BMS stayed connectable. Reconnecting over
+BLE woke it within about 5 seconds; that connection timed out with status `8`
+as the display and load returned, and a later connection stayed up. Treat BLE
+connection as a wake source, not as a safe way to keep the pack off. The
+official app's local BLE path did not expose this control in the tested version.
 
 ## Response dispatch
 

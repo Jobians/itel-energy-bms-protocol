@@ -153,9 +153,10 @@ exhausted.
 
 ---
 
-## 4. Read request commands
+## 4. Request commands
 
-From `BmsController.request*` methods (each ends in
+Read requests use a zero-length TLV value. From `BmsController.request*`
+methods (each ends in
 `sendProtocolData(controller, buildReadCommand(protocol, cmd), 3)`):
 
 | Cmd | Decimal | Request method | Payload |
@@ -210,6 +211,60 @@ Handler dispatch is authoritative in `BmsController._handleTlvPayload`
 info, `0x36` = charge/discharge switch, `0x37` = timed charge/discharge,
 `0x38` = other services, `0x3C` = debug data, `0x2A-0x31` all route to
 `_handleTemperatureProtectionParams`, `0xE5` is special-cased/ignored.
+
+### Write command: BMS power off / sleep — cmd `0x83` **[confirmed on real unit]**
+
+This project is primarily read-oriented, but one write command has been
+verified. The vendor settings model maps `SLEEP_CONTROL` to command `0x83`, and
+`BmsController.setParameter` serializes it with a one-byte value. On the tested
+IPB-12100 it turns off the display and load output, but it is **not a deep
+shutdown**: the BLE radio can remain active and connectable.
+
+| Value | Effect |
+|---:|---|
+| `0x01` | Turns off display and load output. The active BLE link drops, but the BMS may remain connectable/advertising. Reconnecting BLE can wake it and restore output and display. |
+| `0x00` | Vendor normal/cancel value **[inferred]**; accepted while awake with no visible effect. Its effect on a sleeping BMS is not established. |
+
+Observed recovery: the physical power button works. Reconnecting over BLE also
+woke the unit. The wake connection dropped after about 5 seconds with Android
+GATT status `8` (`GATT_CONN_TIMEOUT`) as the display and load output returned.
+A second connection then stayed up. BLE connection/activity is therefore a wake
+source, and `0x83=1` should not be treated as a guaranteed hard shutdown. If the
+battery must remain off, do not reconnect over BLE.
+
+The vendor app's local BLE path did not expose this control in the tested
+version. Do not treat it as a normal setting or expose it without a
+confirmation step.
+
+Power-off frame (`0x83 = 1`, session `1`, CRC computed):
+
+```text
+AA 55 02 01 03 02 00 01 01 01 00 05 00 83 00 01 01 30 51 55 AA
+```
+
+Tagged bytes:
+
+```text
+AA 55        header
+02 01        version 0x0201
+03           type = request
+02           parallel/metadata
+00 01        session id (varies per send)
+01 01        flags
+00 05        payload length = 5
+00 83 00 01 01  TLV: cmd 0x0083, length 1, value 1
+30 51        CRC16-CCITT-FALSE
+55 AA        footer
+```
+
+The normal value produces the same frame with value `0x00` and CRC `0x2070`:
+
+```text
+AA 55 02 01 03 02 00 01 01 01 00 05 00 83 00 01 00 20 70 55 AA
+```
+
+`0x84` (timed wakeup) and `0x85` (BMS restart) are also mapped by the settings
+model but were not tested and are not exposed by the reference app.
 
 ---
 
@@ -450,9 +505,13 @@ Additional reference material:
 
 ## 11. Scope, safety and license
 
-This is read-oriented monitoring research, not a battery management or safety
+This is primarily monitoring research, not a battery management or safety
 system. Do not rely on it for protection decisions, and do not write arbitrary
-protection parameters without understanding the risks.
+protection parameters without understanding the risks. The reference app
+exposes one experimental write action, `0x83=1` (BMS power off/sleep), behind a
+confirmation dialog. It turns off display and load output, but BLE may remain
+active; reconnecting can wake the BMS. Do not rely on it as a service
+disconnect.
 
 Source code is MIT-licensed. This document is licensed under Creative Commons
 Attribution 4.0. These licenses permit commercial reuse; the research framing

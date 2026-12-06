@@ -12,6 +12,9 @@ confirmed protocol behaviour.
 | Extended identity | `0x3D` | Parser exists | Field layout and scaling |
 | Fragmented frames | type `0x07` | Large payloads can be split | Incoming index/count semantics |
 | Session/parallel fields | all | App sends `parallel=2`, generated session id | Which response bytes echo them |
+| Sleep wake source | `0x83` | BLE may remain connectable after output turns off; one reconnect woke the BMS | Whether connection alone, GATT reads, or polling wakes it; how long advertising persists; whether wake is deterministic |
+| Timed wakeup | `0x84` | Command mapped and serialized as a value | Units, accepted range and whether it can recover a sleeping BMS |
+| BMS restart | `0x85` | Command mapped | Behaviour, recovery path and safe test conditions |
 | Other models | all | One 4S unit tested | Variation across firmware and pack sizes |
 
 ## How to close each gap
@@ -37,4 +40,9 @@ reassemble fragments.
 
 Do not experiment with protection thresholds, current limits, MOS control or
 firmware update commands on a battery you rely on. Read-only telemetry is the
-supported scope of this project.
+default scope of this project.
+
+The one verified write action, `0x83=1`, turns off display and load output, but
+it is not a guaranteed hard shutdown: BLE may remain active, and reconnecting
+can wake the BMS and restore output. Never send it while the battery is
+powering a critical load. If it must stay off, do not reconnect over BLE.

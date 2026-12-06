@@ -1,6 +1,11 @@
 package dev.jt.bmsmonitor.ui
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -249,3 +254,26 @@ internal class MetricCard(
 )
 
 internal class TempItem(val label: String, val value: String, val color: Int)
+
+/** Crisp vector power symbol (open ring + stem), drawn so it scales with any size and tint. */
+@SuppressLint("ViewConstructor")
+internal class PowerGlyph(context: Context, tint: Int) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = tint
+    }
+    private val oval = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        val size = minOf(width, height).toFloat()
+        paint.strokeWidth = size * 0.11f
+        val cx = width / 2f
+        val cy = height / 2f + size * 0.03f
+        val r = size * 0.30f
+        oval.set(cx - r, cy - r, cx + r, cy + r)
+        // Ring with a 60° gap centred at 12 o'clock, plus the stem through the gap.
+        canvas.drawArc(oval, -60f, 300f, false, paint)
+        canvas.drawLine(cx, cy - r - size * 0.07f, cx, cy - size * 0.02f, paint)
+    }
+}

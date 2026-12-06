@@ -54,7 +54,9 @@ redistribute its contents.
 4. Verify the CRC with `crc16_ccitt` and compare decoded voltage with the sum
    of cell voltages.
 5. Capture additional responses for `0x12`, `0x14`, `0x10`, `0x39`, `0x15` and
-   the configuration commands.
+   the configuration commands. Do not test the destructive `0x83=1` power-off
+   unless the load is non-critical and a physical recovery method is available.
+   The BMS may remain BLE-connectable after shutdown; reconnecting can wake it.
 6. Sanitize captures before sharing: remove device names, MAC addresses,
    serial numbers, timestamps and location metadata.
 
@@ -65,5 +67,8 @@ redistribute its contents.
 - A single real unit is not enough to prove behaviour across all models.
 - Some parsers were too large or too ambiguous to map without a larger set of
   aligned captures.
-- This research is read-oriented. Write commands for protection parameters are
-  intentionally not implemented.
+- This research is primarily read-oriented. Write commands for protection
+  parameters are intentionally not implemented. The only write action exposed
+  by the reference app is the destructive, confirmation-gated `0x83=1` BMS
+  power-off/sleep. It turns off display and load output, but BLE may remain
+  connectable and reconnecting can wake the BMS.

@@ -70,6 +70,21 @@ object BmsProtocol {
             0,
             0
         )
+        return buildFrame(payload, session)
+    }
+
+    fun buildWriteFrame(command: Int, value: ByteArray, session: Int = 1): ByteArray {
+        require(value.size <= 0xFFFF) { "Write value is too large." }
+        val payload = ByteArray(4 + value.size)
+        payload[0] = (command ushr 8).toByte()
+        payload[1] = command.toByte()
+        payload[2] = (value.size ushr 8).toByte()
+        payload[3] = value.size.toByte()
+        value.copyInto(payload, 4)
+        return buildFrame(payload, session)
+    }
+
+    private fun buildFrame(payload: ByteArray, session: Int): ByteArray {
         val frame = ByteArray(16 + payload.size)
         frame[0] = 0xAA.toByte()
         frame[1] = 0x55.toByte()

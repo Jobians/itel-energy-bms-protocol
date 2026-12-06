@@ -20,8 +20,9 @@ names are used only to describe compatibility.
 - [`bms_protocol.py`](bms_protocol.py) - dependency-free Python encoder/decoder
   for request frames, status, cell voltages, temperatures and device info.
 - [`android-reference/`](android-reference/) - small native Android app that
-  scans for the BMS, subscribes to notifications and displays decoded telemetry
-  and device identity.
+  scans for the BMS, subscribes to notifications, displays decoded telemetry
+  and device identity, and includes a confirmation-gated experimental BMS
+  power-off action.
 - [`docs/`](docs/) - research methodology, test vectors, extracted findings and
   open gaps.
 - `LICENSE` - MIT for source code.
@@ -80,6 +81,10 @@ Confirmed on a real 4S unit:
 - Status voltage and current use a fixed `/100` scaling.
 - A frame with version `0x0201` still uses `/100`; the version does not select
   a different scale.
+- `0x83=1` turns off display and load output on the tested IPB-12100, but it is
+  not a deep shutdown. BLE may remain active and connectable; reconnecting can
+  wake the BMS and restore output. The wake connection may drop with GATT
+  status `8` before the display and load return.
 
 See [`PROTOCOL.md`](PROTOCOL.md) for the full field tables and confidence
 notes.
@@ -87,7 +92,7 @@ notes.
 ## Verification status
 
 - Python self-test passes.
-- Android debug and signed release builds pass, and lint reports no issues.
+- Android debug and signed release builds pass, and lint reports no errors.
 - Battery status, cell voltage and temperature layouts are confirmed from
   decompiled app logic, mock payloads and a real-unit status capture.
 - Device-info strings, version pairs and the 114-byte value length are confirmed
@@ -103,8 +108,11 @@ for a real BLE GATT connection.
   not use it as the only source of truth for charging, discharging, protection
   or emergency decisions.
 - Writing arbitrary values to a BMS can damage the battery or create a safety
-  hazard. The reference app only reads telemetry. Prefer read-only use unless
-  you understand the protection settings and have a safe test setup.
+  hazard. The reference app exposes one experimental write action, `0x83=1`
+  (BMS power off/sleep), behind a confirmation dialog. It turns off display and
+  load output, but BLE may remain connectable; reconnecting can wake the BMS.
+  Do not rely on it as a service disconnect. Prefer read-only use unless you
+  understand the protection settings and have a safe test setup.
 - This repository does not contain vendor APKs, decompiled application code,
   extracted proprietary assets, signing keys, API keys or private captures.
   Findings are summarized in original words.

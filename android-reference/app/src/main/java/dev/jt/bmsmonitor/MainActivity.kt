@@ -1,6 +1,7 @@
 package dev.jt.bmsmonitor
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.os.Build
@@ -28,6 +29,7 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
                 if (ble.isScanning()) ble.stopScan() else ble.startScan()
             },
             onRefresh = { ble.requestAll() },
+            onBmsPowerOff = { confirmBmsPowerOff() },
             onDisconnect = { ble.disconnect() },
             onDeviceSelected = { index ->
                 devices.getOrNull(index)?.let { ble.connect(it) }
@@ -36,6 +38,19 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
         setContentView(dashboard)
         applySystemBars()
         dashboard.setStatus("Ready. Scan for your battery.")
+    }
+
+    private fun confirmBmsPowerOff() {
+        AlertDialog.Builder(this)
+            .setTitle("Power off BMS?")
+            .setMessage(
+                "This sends 0x83=1, turning off the battery output and display. " +
+                    "BLE may remain connectable, and reconnecting can wake the " +
+                    "BMS and restore output. Do not reconnect if it must stay off."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Power off") { _, _ -> ble.powerOffBms() }
+            .show()
     }
 
     @Suppress("DEPRECATION")

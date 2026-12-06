@@ -3,6 +3,7 @@ package dev.jt.bmsmonitor.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
@@ -38,6 +39,7 @@ class DashboardView(
     context: Context,
     private val onScan: () -> Unit,
     private val onRefresh: () -> Unit,
+    private val onBmsPowerOff: () -> Unit,
     private val onDisconnect: () -> Unit,
     private val onDeviceSelected: (Int) -> Unit
 ) : ScrollView(context) {
@@ -110,6 +112,7 @@ class DashboardView(
 
     // Temperatures + debug
     private lateinit var tempsContainer: LinearLayout
+    private lateinit var powerOffButton: Button
     private lateinit var rawToggle: Button
     private lateinit var rawText: TextView
 
@@ -136,6 +139,7 @@ class DashboardView(
         buildCells(root)
         buildTemperatures(root)
         buildDeviceInfo(root)
+        buildPowerOff(root)
         buildDebug(root)
         setConnected(false)
         setReady(false)
@@ -482,6 +486,58 @@ class DashboardView(
         )
     }
 
+    private fun buildPowerOff(root: LinearLayout) {
+        val card = card(radius = 20)
+        root.addView(card, matchWrap(8))
+
+        // Action row: icon  |  what it does  |  compact pill button.
+        val iconCircle = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(RED.withAlpha(30))
+            }
+            addView(
+                PowerGlyph(context, RED),
+                FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+            )
+        }
+        val text = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(textView("Shut down BMS", 14f, TEXT, MEDIUM))
+            addView(
+                textView(
+                    "Turns off output and display. BLE may stay connectable; " +
+                        "reconnecting can wake it. Do not reconnect if it must stay off.",
+                    12f,
+                    MUTED
+                ).apply { setLineSpacing(0f, 1.1f) },
+                topParams(3)
+            )
+        }
+        powerOffButton = actionButton("Power off", ButtonStyle.DANGER) {
+            onBmsPowerOff()
+        }.apply {
+            // Soft red fill + hairline outline reads as a deliberate, contained action.
+            background = rippleBg(RED.withAlpha(34), 999, RED.withAlpha(90))
+            setPadding(dp(16), 0, dp(16), 0)
+        }
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(
+            iconCircle,
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) }
+        )
+        row.addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(
+            powerOffButton,
+            LinearLayout.LayoutParams(WRAP_CONTENT, dp(36)).apply { marginStart = dp(12) }
+        )
+        card.addView(row)
+    }
+
     private fun buildDebug(root: LinearLayout) {
         rawToggle = actionButton("Show raw data", ButtonStyle.TEXT) { toggleRaw() }
         root.addView(
@@ -628,6 +684,7 @@ class DashboardView(
         disconnectButton.visibility = if (connected) VISIBLE else GONE
         setEnabledLook(scanButton, true)
         setEnabledLook(refreshButton, ready)
+        setEnabledLook(powerOffButton, ready)
         setEnabledLook(disconnectButton, true)
     }
 

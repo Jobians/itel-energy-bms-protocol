@@ -236,6 +236,18 @@ class BleBatteryClient(
         handler.postDelayed(refreshTimeout, REFRESH_TIMEOUT_MS)
     }
 
+    fun powerOffBms() {
+        if (gatt == null || writeCharacteristic == null) {
+            listener.onStatus("Not connected.")
+            return
+        }
+        cancelRefresh()
+        stopPolling()
+        writeQueue.clear()
+        enqueueWrite(BmsProtocol.buildWriteFrame(0x83, byteArrayOf(1), nextSession()))
+        listener.onStatus("Power-off queued. Avoid reconnecting; BLE activity may wake the BMS.")
+    }
+
     /** Replaces the "Refreshing..." status once the refresh is answered (or times out). */
     private fun finishRefresh(message: String) {
         handler.removeCallbacks(refreshTimeout)
