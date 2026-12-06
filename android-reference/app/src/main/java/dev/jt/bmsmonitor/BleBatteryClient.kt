@@ -200,13 +200,25 @@ class BleBatteryClient(
         deviceName = device.name.ifBlank { device.address }
         deviceAddress = device.address
         listener.onConnecting(deviceName, deviceAddress)
+        @Suppress("DEPRECATION")
         val connection = try {
-            device.device.connectGatt(
-                activity,
-                false,
-                gattCallback,
-                BluetoothDevice.TRANSPORT_LE
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                device.device.connectGatt(
+                    activity,
+                    false,
+                    gattCallback,
+                    BluetoothDevice.TRANSPORT_LE,
+                    BluetoothDevice.PHY_LE_1M_MASK,
+                    handler
+                )
+            } else {
+                device.device.connectGatt(
+                    activity,
+                    false,
+                    gattCallback,
+                    BluetoothDevice.TRANSPORT_LE
+                )
+            }
         } catch (e: SecurityException) {
             null
         }
@@ -236,7 +248,7 @@ class BleBatteryClient(
         handler.postDelayed(refreshTimeout, REFRESH_TIMEOUT_MS)
     }
 
-    fun powerOffBms() {
+    fun sleepBms() {
         if (gatt == null || writeCharacteristic == null) {
             listener.onStatus("Not connected.")
             return
@@ -245,7 +257,7 @@ class BleBatteryClient(
         stopPolling()
         writeQueue.clear()
         enqueueWrite(BmsProtocol.buildWriteFrame(0x83, byteArrayOf(1), nextSession()))
-        listener.onStatus("Power-off queued. Avoid reconnecting; BLE activity may wake the BMS.")
+        listener.onStatus("Sleep command queued. Reconnect to wake the BMS.")
     }
 
     /** Replaces the "Refreshing..." status once the refresh is answered (or times out). */

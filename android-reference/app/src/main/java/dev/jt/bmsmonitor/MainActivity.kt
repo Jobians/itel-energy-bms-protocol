@@ -29,7 +29,7 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
                 if (ble.isScanning()) ble.stopScan() else ble.startScan()
             },
             onRefresh = { ble.requestAll() },
-            onBmsPowerOff = { confirmBmsPowerOff() },
+            onBmsSleep = { confirmBmsSleep() },
             onDisconnect = { ble.disconnect() },
             onDeviceSelected = { index ->
                 devices.getOrNull(index)?.let { ble.connect(it) }
@@ -40,16 +40,16 @@ class MainActivity : Activity(), BleBatteryClient.Listener {
         dashboard.setStatus("Ready. Scan for your battery.")
     }
 
-    private fun confirmBmsPowerOff() {
+    private fun confirmBmsSleep() {
         AlertDialog.Builder(this)
-            .setTitle("Power off BMS?")
+            .setTitle("Enter Sleep Mode?")
             .setMessage(
-                "This sends 0x83=1, turning off the battery output and display. " +
-                    "BLE may remain connectable, and reconnecting can wake the " +
-                    "BMS and restore output. Do not reconnect if it must stay off."
+                "Anything connected will lose power. Reconnect once to wake it; " +
+                    "the first connection may drop while it restarts, then " +
+                    "reconnect again. The battery's power button also wakes it."
             )
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Power off") { _, _ -> ble.powerOffBms() }
+            .setPositiveButton("Sleep") { _, _ -> ble.sleepBms() }
             .show()
     }
 

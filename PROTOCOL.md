@@ -508,8 +508,8 @@ Additional reference material:
 This is primarily monitoring research, not a battery management or safety
 system. Do not rely on it for protection decisions, and do not write arbitrary
 protection parameters without understanding the risks. The reference app
-exposes one experimental write action, `0x83=1` (BMS power off/sleep), behind a
-confirmation dialog. It turns off display and load output, but BLE may remain
+exposes one write action, `0x83=1` (BMS power off/sleep), behind a confirmation
+dialog. It turns off display and load output, but BLE may remain
 active; reconnecting can wake the BMS. Do not rely on it as a service
 disconnect.
 

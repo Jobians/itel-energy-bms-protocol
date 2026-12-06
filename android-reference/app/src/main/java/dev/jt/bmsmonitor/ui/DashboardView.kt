@@ -39,7 +39,7 @@ class DashboardView(
     context: Context,
     private val onScan: () -> Unit,
     private val onRefresh: () -> Unit,
-    private val onBmsPowerOff: () -> Unit,
+    private val onBmsSleep: () -> Unit,
     private val onDisconnect: () -> Unit,
     private val onDeviceSelected: (Int) -> Unit
 ) : ScrollView(context) {
@@ -112,7 +112,7 @@ class DashboardView(
 
     // Temperatures + debug
     private lateinit var tempsContainer: LinearLayout
-    private lateinit var powerOffButton: Button
+    private lateinit var sleepButton: Button
     private lateinit var rawToggle: Button
     private lateinit var rawText: TextView
 
@@ -139,7 +139,7 @@ class DashboardView(
         buildCells(root)
         buildTemperatures(root)
         buildDeviceInfo(root)
-        buildPowerOff(root)
+        buildSleep(root)
         buildDebug(root)
         setConnected(false)
         setReady(false)
@@ -486,7 +486,7 @@ class DashboardView(
         )
     }
 
-    private fun buildPowerOff(root: LinearLayout) {
+    private fun buildSleep(root: LinearLayout) {
         val card = card(radius = 20)
         root.addView(card, matchWrap(8))
 
@@ -503,19 +503,19 @@ class DashboardView(
         }
         val text = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(textView("Shut down BMS", 14f, TEXT, MEDIUM))
+            addView(textView("Sleep Mode", 14f, TEXT, MEDIUM))
             addView(
                 textView(
-                    "Turns off output and display. BLE may stay connectable; " +
-                        "reconnecting can wake it. Do not reconnect if it must stay off.",
+                    "Cuts power to your devices and the battery display. " +
+                        "BLE stays connectable; reconnect to wake it.",
                     12f,
                     MUTED
                 ).apply { setLineSpacing(0f, 1.1f) },
                 topParams(3)
             )
         }
-        powerOffButton = actionButton("Power off", ButtonStyle.DANGER) {
-            onBmsPowerOff()
+        sleepButton = actionButton("Sleep", ButtonStyle.DANGER) {
+            onBmsSleep()
         }.apply {
             // Soft red fill + hairline outline reads as a deliberate, contained action.
             background = rippleBg(RED.withAlpha(34), 999, RED.withAlpha(90))
@@ -532,7 +532,7 @@ class DashboardView(
         )
         row.addView(text, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         row.addView(
-            powerOffButton,
+            sleepButton,
             LinearLayout.LayoutParams(WRAP_CONTENT, dp(36)).apply { marginStart = dp(12) }
         )
         card.addView(row)
@@ -684,7 +684,7 @@ class DashboardView(
         disconnectButton.visibility = if (connected) VISIBLE else GONE
         setEnabledLook(scanButton, true)
         setEnabledLook(refreshButton, ready)
-        setEnabledLook(powerOffButton, ready)
+        setEnabledLook(sleepButton, ready)
         setEnabledLook(disconnectButton, true)
     }
 
