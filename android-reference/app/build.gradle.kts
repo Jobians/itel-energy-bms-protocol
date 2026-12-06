@@ -17,8 +17,8 @@ android {
   defaultConfig {
     minSdk = 24
     targetSdk = 37
-    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-    versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0"
+    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
+    versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0"
     applicationId = "dev.jt.bmsmonitor"
   }
 
