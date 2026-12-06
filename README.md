@@ -46,6 +46,11 @@ More extras you get here (checked on an IPB-12100, December 2026):
 - The temperature of all four sensors.
 - A raw data view that shows exactly what the battery sends.
 
+## Planned
+
+- [ ] Scheduled Sleep and wake, for example sleep at 22:00 and wake at 06:00.
+- [ ] Fault and alarm counts.
+
 ## Quick start
 
 Python 3.10 or newer:
